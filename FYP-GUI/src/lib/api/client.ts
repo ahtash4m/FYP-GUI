@@ -33,6 +33,33 @@ function getAuthHeader(): Record<string, string> {
   return {}
 }
 
+function extractErrorMessage(body: unknown, fallback: string): string {
+  if (body && typeof body === "object") {
+    const record = body as Record<string, unknown>
+    if (typeof record.error === "string" && record.error.trim()) return record.error
+    if (typeof record.msg === "string" && record.msg.trim()) return record.msg
+  }
+  return fallback
+}
+
+async function handleResponse<T>(res: Response, path: string, label: string): Promise<T> {
+  const body = await parseJsonSafe(res)
+  if (
+    res.status === 401 &&
+    !path.startsWith("/api/auth/login") &&
+    !path.startsWith("/api/auth/register")
+  ) {
+    localStorage.removeItem("acne_jwt_token")
+    localStorage.removeItem("acne_classification_auth_user_v1")
+    window.dispatchEvent(new Event("cura:auth-expired"))
+    throw new ApiError("Your session expired. Please sign in again.", 401, body)
+  }
+  if (!res.ok) {
+    throw new ApiError(extractErrorMessage(body, `${label} failed`), res.status, body)
+  }
+  return body as T
+}
+
 /**
  * Low-level JSON GET.
  */
@@ -45,11 +72,7 @@ export async function getJson<T>(path: string): Promise<T> {
     },
     credentials: "include",
   })
-  const body = await parseJsonSafe(res)
-  if (!res.ok) {
-    throw new ApiError(`GET ${path} failed`, res.status, body)
-  }
-  return body as T
+  return handleResponse<T>(res, path, `GET ${path}`)
 }
 
 export async function postJson<T>(path: string, data: unknown): Promise<T> {
@@ -63,11 +86,7 @@ export async function postJson<T>(path: string, data: unknown): Promise<T> {
     credentials: "include",
     body: JSON.stringify(data),
   })
-  const body = await parseJsonSafe(res)
-  if (!res.ok) {
-    throw new ApiError(`POST ${path} failed`, res.status, body)
-  }
-  return body as T
+  return handleResponse<T>(res, path, `POST ${path}`)
 }
 
 export async function patchJson<T>(path: string, data: unknown): Promise<T> {
@@ -81,11 +100,7 @@ export async function patchJson<T>(path: string, data: unknown): Promise<T> {
     credentials: "include",
     body: JSON.stringify(data),
   })
-  const body = await parseJsonSafe(res)
-  if (!res.ok) {
-    throw new ApiError(`PATCH ${path} failed`, res.status, body)
-  }
-  return body as T
+  return handleResponse<T>(res, path, `PATCH ${path}`)
 }
 
 export async function deleteJson<T>(path: string): Promise<T | void> {
@@ -97,11 +112,7 @@ export async function deleteJson<T>(path: string): Promise<T | void> {
     },
     credentials: "include",
   })
-  const body = await parseJsonSafe(res)
-  if (!res.ok) {
-    throw new ApiError(`DELETE ${path} failed`, res.status, body)
-  }
-  return body as T
+  return handleResponse<T | void>(res, path, `DELETE ${path}`)
 }
 
 /**
@@ -116,9 +127,5 @@ export async function postFormData<T>(path: string, form: FormData): Promise<T> 
     body: form,
     credentials: "include",
   })
-  const body = await parseJsonSafe(res)
-  if (!res.ok) {
-    throw new ApiError(`POST ${path} (multipart) failed`, res.status, body)
-  }
-  return body as T
+  return handleResponse<T>(res, path, `POST ${path} (multipart)`)
 }

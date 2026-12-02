@@ -16,7 +16,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import {
   getSystemSettings,
@@ -31,7 +30,6 @@ import {
   Globe,
   Save,
   Settings,
-  Shield,
   Sliders,
   UserPlus,
 } from "lucide-react"
@@ -48,7 +46,6 @@ export function AdminSettingsPage() {
   const [draft, setDraft] = useState({
     enableNewRegistrations: true,
     defaultLanguage: "English",
-    confidenceThresholdPercent: 85,
   })
 
   useEffect(() => {
@@ -56,7 +53,6 @@ export function AdminSettingsPage() {
       setDraft({
         enableNewRegistrations: q.data.enableNewRegistrations,
         defaultLanguage: q.data.defaultLanguage,
-        confidenceThresholdPercent: q.data.confidenceThresholdPercent,
       })
     }
   }, [q.data])
@@ -89,7 +85,7 @@ export function AdminSettingsPage() {
           System & Model Settings
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Configure security controls, clinical review thresholds, and data backup routines.
+          Configure security controls, system defaults, and data backup routines.
         </p>
       </div>
 
@@ -163,40 +159,7 @@ export function AdminSettingsPage() {
             </div>
           </div>
 
-          {/* Setting 4: Clinical Review Threshold */}
-          <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <Shield className="h-4 w-4 text-amber-600" />
-                  <Label className="text-xs font-bold text-slate-900 dark:text-white">
-                    Clinical Triage Review Threshold
-                  </Label>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Scans scoring below this value are flagged under "Pending Reviews" in Overview.
-                </p>
-              </div>
-              <span className="font-mono text-sm font-bold text-teal-700 dark:text-teal-400 bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
-                {draft.confidenceThresholdPercent}%
-              </span>
-            </div>
-            <Slider
-              value={[draft.confidenceThresholdPercent]}
-              max={100}
-              min={50}
-              step={1}
-              onValueChange={(v) =>
-                setDraft((d) => ({
-                  ...d,
-                  confidenceThresholdPercent: v[0] ?? d.confidenceThresholdPercent,
-                }))
-              }
-              className="py-2"
-            />
-          </div>
-
-          {/* Setting 5: Database Backup */}
+          {/* Setting 4: Database Backup */}
           <div className="space-y-2 rounded-xl border border-slate-100 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
             <div className="flex items-center gap-2">
               <Database className="h-4 w-4 text-teal-600" />

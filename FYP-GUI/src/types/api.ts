@@ -23,7 +23,6 @@ export interface TreatmentStep {
 export interface ScanResult {
   scanId: string
   predictedLabel: string
-  confidencePercent?: number
   description: string
   otcSteps: TreatmentStep[]
   imageUrl: string
@@ -35,7 +34,6 @@ export interface ScanListItem {
   scanId: string
   createdAt: string
   predictedLabel: string
-  confidencePercent?: number
 }
 
 export interface AdminUserRow {
@@ -56,7 +54,7 @@ export interface TreatmentRuleRow {
 export interface AdminStats {
   totalUsers: number
   scansToday: number
-  pendingReviews: number
+  totalScans: number
   systemStatus: "active" | "degraded" | "down"
 }
 
@@ -76,5 +74,4 @@ export interface SystemSettings {
   enableNewRegistrations: boolean
   defaultLanguage: string
   modelVersion: string
-  confidenceThresholdPercent: number
 }

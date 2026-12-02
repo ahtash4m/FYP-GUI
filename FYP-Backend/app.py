@@ -31,6 +31,7 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
 
 app.config['JWT_SECRET_KEY'] = 'your-super-secret-fyp-key-change-later' # Keep this safe!
+app.config['JWT_ACCESS_TOKEN_EXPIRES'] = datetime.timedelta(days=7)
 jwt = JWTManager(app)
 
 import os
@@ -80,7 +81,6 @@ class ScanHistory(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('Users.user_id'), nullable=False)
     image_url = db.Column(db.String(255), nullable=False)
     predicted_type = db.Column(db.String(50), nullable=False)
-    confidence = db.Column(db.Numeric(5, 2), nullable=False)
     timestamp = db.Column(db.DateTime, default=datetime.datetime.utcnow)
 
 class TreatmentPlan(db.Model):
@@ -91,7 +91,7 @@ class TreatmentPlan(db.Model):
     severity = db.Column(db.String(50), nullable=False)
     recommended_treatment = db.Column(db.Text, nullable=False)
 
-def get_treatment_protocol(predicted_label, confidence_val=None):
+def get_treatment_protocol(predicted_label):
     """Fetches mapped clinical treatment protocol from SQL Server and formats OTC steps."""
     plan = TreatmentPlan.query.filter_by(acne_type=predicted_label).first()
     if plan:
@@ -134,22 +134,22 @@ SETTINGS_FILE = os.path.join(app.root_path, 'system_settings.json')
 DEFAULT_SETTINGS = {
     "enableNewRegistrations": True,
     "defaultLanguage": "English",
-    "modelVersion": "MobileNetV2 (8-Class Ultimate)",
-    "confidenceThresholdPercent": 75
+    "modelVersion": "MobileNetV2 (8-Class Ultimate)"
 }
 
 def load_system_settings():
     if os.path.exists(SETTINGS_FILE):
         try:
             with open(SETTINGS_FILE, 'r') as f:
-                return {**DEFAULT_SETTINGS, **json.load(f)}
+                raw = json.load(f)
+                return {k: raw.get(k, v) for k, v in DEFAULT_SETTINGS.items()}
         except Exception:
             return DEFAULT_SETTINGS.copy()
     return DEFAULT_SETTINGS.copy()
 
 def save_system_settings(data):
     current = load_system_settings()
-    for k in ["enableNewRegistrations", "defaultLanguage", "modelVersion", "confidenceThresholdPercent"]:
+    for k in ["enableNewRegistrations", "defaultLanguage", "modelVersion"]:
         if k in data:
             current[k] = data[k]
     with open(SETTINGS_FILE, 'w') as f:
@@ -292,20 +292,17 @@ def delete_treatment(plan_id):
 @admin_required()
 def get_admin_stats():
     total_users = User.query.count()
+    total_scans = ScanHistory.query.count()
     
     today_start = datetime.datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     scans_today = ScanHistory.query.filter(ScanHistory.timestamp >= today_start).count()
-    
-    settings = load_system_settings()
-    threshold = float(settings.get('confidenceThresholdPercent', 75))
-    pending_reviews = ScanHistory.query.filter(ScanHistory.confidence < threshold).count()
     
     system_status = "active" if acne_model is not None else "degraded"
     
     return jsonify({
         "totalUsers": total_users,
         "scansToday": scans_today,
-        "pendingReviews": pending_reviews,
+        "totalScans": total_scans,
         "systemStatus": system_status
     }), 200
 
@@ -349,7 +346,7 @@ def get_activity_log():
             "date": scan.timestamp.strftime("%Y-%m-%d %H:%M"),
             "userId": user_identifier,
             "action": f"Scan Classified ({scan.predicted_type})",
-            "status": "Success" if float(scan.confidence) >= 50 else "Low Confidence"
+            "status": "Success"
         })
         
     return jsonify(activities), 200
@@ -428,7 +425,6 @@ def download_backup():
         "user_id": s.user_id,
         "image_url": s.image_url,
         "predicted_type": s.predicted_type,
-        "confidence": float(s.confidence),
         "timestamp": s.timestamp.isoformat()
     } for s in ScanHistory.query.all()]
     
@@ -495,7 +491,6 @@ def process_scan():
     # 2. Run inference on the T4-trained model
     predictions = acne_model.predict(img_array)
     predicted_index = int(np.argmax(predictions[0]))
-    confidence_val = round(float(np.max(predictions[0])) * 100, 2)
 
     # 3. Map the numerical prediction to the medical string
     predicted_label = CLASS_LABELS.get(predicted_index, "Unknown")
@@ -505,14 +500,13 @@ def process_scan():
     new_scan = ScanHistory(
         user_id=current_user_id,
         image_url=image_url,
-        predicted_type=predicted_label,
-        confidence=confidence_val
+        predicted_type=predicted_label
     )
     db.session.add(new_scan)
     db.session.commit()
     
     # Fetch the treatment plan directly from SQL Server
-    description, otc_steps = get_treatment_protocol(predicted_label, confidence_val)
+    description, otc_steps = get_treatment_protocol(predicted_label)
 
     return jsonify({
         "scanId": str(new_scan.scan_id),
@@ -545,8 +539,7 @@ def get_single_scan(scan_id):
     # Ensure the user can only fetch their own scans
     scan = ScanHistory.query.filter_by(scan_id=scan_id, user_id=current_user_id).first_or_404()
     
-    confidence_val = float(scan.confidence)
-    description, otc_steps = get_treatment_protocol(scan.predicted_type, confidence_val)
+    description, otc_steps = get_treatment_protocol(scan.predicted_type)
     
     # Matches the ScanResult interface perfectly
     return jsonify({

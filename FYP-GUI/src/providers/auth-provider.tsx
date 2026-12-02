@@ -1,4 +1,5 @@
 import * as authApi from "@/features/auth/auth.api"
+import { useMockApi } from "@/lib/api/config"
 import type { AuthUser, UserRole } from "@/types/api"
 import {
   createContext,
@@ -11,6 +12,23 @@ import {
 } from "react"
 
 const STORAGE_KEY = "acne_classification_auth_user_v1"
+const TOKEN_KEY = "acne_jwt_token"
+
+function isJwtValid(token: string | null): boolean {
+  if (!token) return false
+  try {
+    const parts = token.split(".")
+    if (parts.length !== 3) return false
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/")
+    const payload = JSON.parse(atob(base64)) as { exp?: unknown }
+    if (typeof payload.exp === "number") {
+      return payload.exp * 1000 > Date.now()
+    }
+    return true
+  } catch {
+    return false
+  }
+}
 
 type AuthContextValue = {
   user: AuthUser | null
@@ -38,11 +56,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) setUser(JSON.parse(raw) as AuthUser)
+      if (raw) {
+        if (!useMockApi() && !isJwtValid(localStorage.getItem(TOKEN_KEY))) {
+          localStorage.removeItem(STORAGE_KEY)
+          localStorage.removeItem(TOKEN_KEY)
+        } else {
+          setUser(JSON.parse(raw) as AuthUser)
+        }
+      }
     } catch {
       /* ignore corrupt storage */
     }
     setHydrated(true)
+  }, [])
+
+  useEffect(() => {
+    const onAuthExpired = () => setUser(null)
+    window.addEventListener("cura:auth-expired", onAuthExpired)
+    return () => window.removeEventListener("cura:auth-expired", onAuthExpired)
   }, [])
 
   useEffect(() => {

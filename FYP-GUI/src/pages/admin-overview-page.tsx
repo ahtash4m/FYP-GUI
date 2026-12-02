@@ -110,23 +110,23 @@ export function AdminOverviewPage() {
           </CardContent>
         </Card>
 
-        {/* Pending Reviews */}
+        {/* Total Scans */}
         <Card className="rounded-2xl border-slate-200/90 shadow-sm dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden relative">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 to-rose-500" />
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-teal-500 to-cyan-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-2 pt-5">
             <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Pending Reviews
+              Total Scans
             </CardTitle>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950 dark:text-teal-400">
               <ClipboardList className="h-4 w-4" />
             </div>
           </CardHeader>
           <CardContent className="pb-5">
             <div className="text-3xl font-extrabold text-slate-900 dark:text-white">
-              {s?.pendingReviews ?? "—"}
+              {s?.totalScans ?? "—"}
             </div>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Scans below confidence threshold
+              All-time scans processed
             </p>
           </CardContent>
         </Card>

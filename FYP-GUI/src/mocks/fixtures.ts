@@ -12,7 +12,7 @@ import type {
 export const mockAdminStats: AdminStats = {
   totalUsers: 1250,
   scansToday: 45,
-  pendingReviews: 12,
+  totalScans: 342,
   systemStatus: "active",
 }
 
@@ -92,14 +92,12 @@ export const mockSystemSettings: SystemSettings = {
   enableNewRegistrations: true,
   defaultLanguage: "English",
   modelVersion: "v1.4.2-beta",
-  confidenceThresholdPercent: 85,
 }
 
 export function mockScanResult(overrides?: Partial<ScanResult>): ScanResult {
   return {
     scanId: "scan_mock_1",
     predictedLabel: "Moderate Pustule Acne",
-    confidencePercent: 92,
     description: "Pustules are inflamed, pus-filled bumps.",
     otcSteps: [
       { rank: 1, label: "Salicylic Acid Cleanser" },
@@ -118,12 +116,10 @@ export const mockScanHistory: ScanListItem[] = [
     scanId: "scan_101",
     createdAt: "2025-12-10T14:22:00",
     predictedLabel: "Mild Comedonal",
-    confidencePercent: 88,
   },
   {
     scanId: "scan_099",
     createdAt: "2025-12-02T09:10:00",
     predictedLabel: "Moderate Pustular",
-    confidencePercent: 91,
   },
 ]
